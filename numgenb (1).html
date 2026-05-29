@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NumGen · Random Number Picker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #07080c;
+    --surface: #0e1018;
+    --surface2: #13161f;
+    --surface3: #191d28;
+    --border: #1e2230;
+    --border2: #272d3f;
+    --accent: #e8ff47;
+    --accent-dim: rgba(232,255,71,0.07);
+    --accent-glow: rgba(232,255,71,0.2);
+    --accent2: #47b8ff;
+    --accent2-dim: rgba(71,184,255,0.07);
+    --accent2-glow: rgba(71,184,255,0.2);
+    --green: #4ade80;
+    --green-dim: rgba(74,222,128,0.07);
+    --green-glow: rgba(74,222,128,0.2);
+    --text: #eceef5;
+    --text2: #8f99b5;
+    --muted: #4a5268;
+    --danger: #ff6b6b;
+    --tg: #2AABEE;
+    --tg-dim: rgba(42,171,238,0.08);
+    --tg-glow: rgba(42,171,238,0.22);
+    --r: 20px;
+    --r-sm: 13px;
+  }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Background ── */
+  .bg-noise {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    opacity: 0.55;
+  }
+  .glow { position: fixed; border-radius: 50%; filter: blur(180px); pointer-events: none; z-index: 0; }
+  .glow-a { width: 700px; height: 700px; background: rgba(232,255,71,0.035); top: -260px; left: -200px; }
+  .glow-b { width: 550px; height: 550px; background: rgba(71,184,255,0.035); bottom: -120px; right: -120px; }
+  .glow-c { width: 340px; height: 340px; background: rgba(74,222,128,0.025); top: 45%; left: 55%; }
+
+  /* ── Layout ── */
+  .wrap {
+    position: relative; z-index: 1;
+    max-width: 640px; margin: 0 auto;
+    padding: 32px 18px 110px;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 28px;
+    animation: fadeDown 0.55s ease both;
+  }
+  .logo { display: flex; align-items: center; gap: 11px; }
+  .logo-mark {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--accent), #c8e020);
+    border-radius: 11px; display: flex; align-items: center; justify-content: center;
+    font-size: 19px; font-weight: 800; color: #070809;
+    box-shadow: 0 0 24px rgba(232,255,71,0.28), 0 4px 12px rgba(0,0,0,0.4);
+  }
+  .logo-text { line-height: 1.1; }
+  .logo-name { font-size: 1rem; font-weight: 800; letter-spacing: -0.03em; }
+  .logo-sub { font-size: 0.72rem; color: var(--muted); font-weight: 400; font-family: 'DM Mono', monospace; letter-spacing: 0.02em; }
+  .badge {
+    font-family: 'DM Mono', monospace; font-size: 0.63rem;
+    color: var(--muted); background: var(--surface);
+    border: 1px solid var(--border); padding: 5px 13px; border-radius: 100px;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── Section label ── */
+  .sec-lbl {
+    font-size: 0.6rem; font-weight: 700; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--muted);
+    display: flex; align-items: center; gap: 7px; margin-bottom: 14px;
+  }
+  .sec-lbl::before {
+    content: ''; width: 4px; height: 4px; border-radius: 50%;
+    background: var(--accent); display: block; flex-shrink: 0;
+  }
+
+  /* ── Result Hero Card ── */
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r); padding: 22px 20px 18px;
+    margin-bottom: 12px;
+    animation: fadeUp 0.5s ease both;
+    position: relative; overflow: hidden;
+  }
+  .result-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(232,255,71,0.04) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .result-card .sec-lbl { justify-content: center; }
+
+  .num-display {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 15px; padding: 28px 20px;
+    margin-bottom: 12px; position: relative; overflow: hidden;
+    min-height: 88px; display: flex; align-items: center; justify-content: center;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .num-display.has-num {
+    border-color: rgba(232,255,71,0.28);
+    box-shadow: 0 0 0 1px rgba(232,255,71,0.06) inset,
+                0 0 40px rgba(232,255,71,0.06);
+  }
+  .num-display.flash { animation: flashPop 0.38s cubic-bezier(0.34,1.56,0.64,1); }
+  .num-display.has-num.flash { animation: flashPop 0.38s cubic-bezier(0.34,1.56,0.64,1), pulseRing 0.55s ease; }
+
+  .num-text {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(1.5rem, 5.5vw, 2.6rem);
+    font-weight: 500; letter-spacing: 0.06em;
+    color: var(--accent);
+    user-select: all;
+    text-shadow: 0 0 50px rgba(232,255,71,0.35);
+  }
+  .num-placeholder {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem; color: var(--muted); letter-spacing: 0.07em;
+  }
+
+  /* ── Copy button ── */
+  .btn-copy-big {
+    width: 100%; padding: 14px; border-radius: var(--r-sm);
+    background: var(--accent-dim);
+    border: 1px solid rgba(232,255,71,0.18);
+    color: var(--accent); font-family: 'Syne', sans-serif;
+    font-size: 0.86rem; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: background 0.2s, border-color 0.2s, transform 0.1s, box-shadow 0.2s;
+    letter-spacing: -0.01em;
+  }
+  .btn-copy-big:hover:not(:disabled) {
+    background: rgba(232,255,71,0.12);
+    box-shadow: 0 0 22px rgba(232,255,71,0.1);
+  }
+  .btn-copy-big:active:not(:disabled) { transform: scale(0.98); }
+  .btn-copy-big:disabled { opacity: 0.18; cursor: not-allowed; }
+  .btn-copy-big.copied {
+    background: var(--green-dim);
+    border-color: rgba(74,222,128,0.28);
+    color: var(--green);
+  }
+
+  /* ── Stats ── */
+  .stats-section {
+    margin-bottom: 12px;
+    animation: fadeUp 0.5s 0.07s ease both;
+  }
+  .stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px; margin-bottom: 8px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 15px; padding: 14px 10px 12px;
+    text-align: center; position: relative; overflow: hidden;
+    transition: border-color 0.2s, transform 0.15s;
+  }
+  .stat-card:hover { border-color: var(--border2); transform: translateY(-1px); }
+  .stat-card::before {
+    content: ''; position: absolute; bottom: 0; left: 0; right: 0;
+    height: 2px; border-radius: 0 0 15px 15px;
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .stat-card.total::before { background: var(--accent); }
+  .stat-card.used::before { background: var(--accent2); }
+  .stat-card.left::before { background: var(--green); }
+  .stat-card:hover::before { opacity: 1; }
+  .sv {
+    font-family: 'DM Mono', monospace;
+    font-size: 1.55rem; font-weight: 500;
+    letter-spacing: -0.04em; line-height: 1;
+    margin-bottom: 5px;
+  }
+  .sv.y { color: var(--accent); }
+  .sv.b { color: var(--accent2); }
+  .sv.g { color: var(--green); }
+  .sl { font-size: 0.58rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; }
+
+  /* ── Progress bar ── */
+  .progress-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px 14px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .progress-track {
+    flex: 1; height: 5px; background: var(--surface3);
+    border-radius: 99px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 99px;
+    transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+    width: 0%;
+  }
+  .progress-pct {
+    font-family: 'DM Mono', monospace; font-size: 0.7rem;
+    color: var(--text2); white-space: nowrap; flex-shrink: 0;
+  }
+
+  /* ── Download sisa button (prominent) ── */
+  .download-sisa-wrap {
+    margin-bottom: 12px;
+    animation: fadeUp 0.5s 0.1s ease both;
+  }
+  .btn-download-sisa {
+    width: 100%; padding: 14px 18px; border-radius: var(--r-sm);
+    background: var(--green-dim);
+    border: 1px solid rgba(74,222,128,0.2);
+    color: var(--green); font-family: 'Syne', sans-serif;
+    font-size: 0.86rem; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    transition: background 0.2s, border-color 0.2s, transform 0.1s, box-shadow 0.2s;
+    letter-spacing: -0.01em;
+  }
+  .btn-download-sisa:hover:not(:disabled) {
+    background: rgba(74,222,128,0.12);
+    box-shadow: 0 0 22px rgba(74,222,128,0.12);
+    border-color: rgba(74,222,128,0.35);
+  }
+  .btn-download-sisa:active:not(:disabled) { transform: scale(0.98); }
+  .btn-download-sisa:disabled { opacity: 0.18; cursor: not-allowed; }
+  .dl-badge {
+    font-family: 'DM Mono', monospace; font-size: 0.66rem;
+    background: rgba(74,222,128,0.12); border: 1px solid rgba(74,222,128,0.2);
+    color: var(--green); padding: 2px 8px; border-radius: 20px;
+    letter-spacing: 0.04em; flex-shrink: 0;
+  }
+  .dl-badge.hidden { display: none; }
+
+  /* ── Generate card ── */
+  .gen-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r); padding: 18px 20px;
+    animation: fadeUp 0.5s 0.13s ease both;
+    margin-bottom: 12px;
+  }
+  .btn-row { display: flex; gap: 8px; }
+  .btn {
+    flex: 1; padding: 13px 14px; border-radius: var(--r-sm); border: none;
+    font-family: 'Syne', sans-serif; font-size: 0.84rem; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center;
+    justify-content: center; gap: 6px;
+    transition: transform 0.1s, box-shadow 0.18s, opacity 0.15s, background 0.15s;
+    letter-spacing: -0.02em;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.22; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #070809; }
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 0 30px rgba(232,255,71,0.28);
+    background: #eeff5a;
+  }
+  .btn-secondary {
+    background: var(--surface2); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--surface3); border-color: var(--border2);
+  }
+  .btn-ghost {
+    background: none; color: var(--muted);
+    border: 1px solid var(--border);
+    flex: unset; padding: 13px 17px;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--danger);
+    border-color: rgba(255,107,107,0.3);
+    background: rgba(255,107,107,0.06);
+  }
+
+  /* ── Upload ── */
+  .upload-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r); padding: 18px 20px;
+    animation: fadeUp 0.5s 0.17s ease both;
+    margin-bottom: 12px;
+  }
+  .upload-zone {
+    border: 2px dashed var(--border2); border-radius: 13px;
+    padding: 26px 20px; text-align: center; cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .upload-zone:hover, .upload-zone.drag {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .upload-zone input {
+    position: absolute; inset: 0; opacity: 0;
+    cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-ico { font-size: 24px; margin-bottom: 9px; }
+  .upload-t { font-size: 0.86rem; font-weight: 600; margin-bottom: 3px; }
+  .upload-s { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--muted); }
+
+  .file-pill {
+    display: none; align-items: center; gap: 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 11px; padding: 11px 15px; margin-top: 10px;
+  }
+  .file-pill.on { display: flex; }
+  .fp-icon {
+    width: 32px; height: 32px; background: var(--accent-dim);
+    border: 1px solid rgba(232,255,71,0.12);
+    border-radius: 9px; display: flex; align-items: center;
+    justify-content: center; font-size: 14px; flex-shrink: 0;
+  }
+  .fp-info { flex: 1; min-width: 0; }
+  .fp-name { font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fp-meta { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--muted); margin-top: 2px; }
+  .fp-del {
+    background: none; border: none; color: var(--muted); cursor: pointer;
+    font-size: 14px; padding: 5px; border-radius: 7px;
+    transition: color 0.15s, background 0.15s; flex-shrink: 0;
+  }
+  .fp-del:hover { color: var(--danger); background: rgba(255,107,107,0.1); }
+
+  /* ── History ── */
+  .history-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r); padding: 18px 20px;
+    animation: fadeUp 0.5s 0.21s ease both;
+    margin-bottom: 12px;
+  }
+  .history-head {
+    display: flex; align-items: center;
+    justify-content: space-between; margin-bottom: 12px;
+  }
+  .history-actions { display: flex; align-items: center; gap: 10px; }
+  .history-list {
+    display: flex; flex-direction: column; gap: 5px;
+    max-height: 250px; overflow-y: auto; padding-right: 3px;
+  }
+  .history-list::-webkit-scrollbar { width: 3px; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  .h-item {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 9px; padding: 9px 13px;
+    animation: slideIn 0.2s ease both;
+    transition: border-color 0.15s;
+  }
+  .h-item:first-child { border-color: rgba(232,255,71,0.15); }
+  .h-item:hover { border-color: var(--border2); }
+  .h-idx { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--muted); width: 20px; flex-shrink: 0; }
+  .h-num { font-family: 'DM Mono', monospace; font-size: 0.84rem; flex: 1; color: var(--text); }
+  .h-new {
+    font-family: 'DM Mono', monospace; font-size: 0.58rem;
+    background: var(--accent-dim); border: 1px solid rgba(232,255,71,0.2);
+    color: var(--accent); padding: 2px 7px; border-radius: 5px;
+    letter-spacing: 0.06em; flex-shrink: 0;
+  }
+  .h-cp {
+    background: none; border: 1px solid transparent;
+    color: var(--muted); cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: 0.63rem;
+    padding: 3px 8px; border-radius: 6px;
+    transition: all 0.15s; white-space: nowrap; flex-shrink: 0;
+  }
+  .h-cp:hover { border-color: var(--border2); color: var(--text); background: var(--surface3); }
+  .h-cp.ok { border-color: rgba(74,222,128,0.35); color: var(--green); background: var(--green-dim); }
+
+  .empty-h {
+    text-align: center; padding: 26px;
+    color: var(--muted); font-size: 0.78rem;
+    font-family: 'DM Mono', monospace;
+  }
+  .btn-link {
+    background: none; border: none; color: var(--muted); cursor: pointer;
+    font-family: 'Syne', sans-serif; font-size: 0.65rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.1em;
+    padding: 4px 2px; transition: color 0.15s; white-space: nowrap;
+  }
+  .btn-link:hover { color: var(--danger); }
+  .btn-link-dl {
+    background: none; border: 1px solid var(--border); color: var(--text2); cursor: pointer;
+    font-family: 'Syne', sans-serif; font-size: 0.63rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    padding: 4px 10px; border-radius: 7px; transition: all 0.15s; white-space: nowrap;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .btn-link-dl:hover:not(:disabled) { border-color: var(--border2); color: var(--text); background: var(--surface2); }
+  .btn-link-dl:disabled { opacity: 0.25; cursor: not-allowed; }
+
+  /* ── Divider ── */
+  .divider {
+    height: 1px; background: var(--border);
+    margin: 6px 0 14px; border: none;
+  }
+
+  /* ── Telegram ── */
+  .tg-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r); padding: 16px 20px;
+    animation: fadeUp 0.5s 0.27s ease both;
+    margin-bottom: 12px;
+  }
+  .tg-inner { display: flex; align-items: center; gap: 13px; }
+  .tg-logo {
+    width: 40px; height: 40px; flex-shrink: 0;
+    background: var(--tg-dim); border: 1px solid rgba(42,171,238,0.18);
+    border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  }
+  .tg-logo svg { width: 20px; height: 20px; }
+  .tg-info { flex: 1; min-width: 0; }
+  .tg-label {
+    font-size: 0.58rem; font-weight: 700; letter-spacing: 0.13em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 3px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .tg-label::before {
+    content: ''; width: 4px; height: 4px; border-radius: 50%;
+    background: var(--tg); display: block; flex-shrink: 0;
+  }
+  .tg-name { font-family: 'DM Mono', monospace; font-size: 0.85rem; color: var(--tg); font-weight: 500; }
+  .tg-btn {
+    background: var(--tg-dim); border: 1px solid rgba(42,171,238,0.22);
+    color: var(--tg); font-family: 'Syne', sans-serif;
+    font-size: 0.74rem; font-weight: 700;
+    padding: 8px 15px; border-radius: 10px;
+    cursor: pointer; white-space: nowrap;
+    transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    flex-shrink: 0;
+  }
+  .tg-btn:hover { background: rgba(42,171,238,0.14); box-shadow: 0 0 18px var(--tg-glow); }
+  .tg-btn:active { transform: scale(0.96); }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; bottom: 26px; left: 50%;
+    transform: translateX(-50%) translateY(18px);
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 11px; padding: 10px 18px;
+    font-size: 0.78rem; font-weight: 600;
+    opacity: 0; transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    z-index: 999; pointer-events: none;
+    white-space: nowrap;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.s { border-color: rgba(74,222,128,0.35); color: var(--green); }
+  .toast.e { border-color: rgba(255,107,107,0.35); color: var(--danger); }
+  .toast.i { border-color: rgba(71,184,255,0.35); color: var(--accent2); }
+
+  /* ── Animations ── */
+  @keyframes fadeDown {
+    from { opacity:0; transform:translateY(-14px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(18px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+  @keyframes slideIn {
+    from { opacity:0; transform:translateX(-8px); }
+    to   { opacity:1; transform:translateX(0); }
+  }
+  @keyframes flashPop {
+    0%   { transform:scale(1); }
+    45%  { transform:scale(1.03); }
+    100% { transform:scale(1); }
+  }
+  @keyframes pulseRing {
+    0%   { box-shadow: 0 0 0 0 rgba(232,255,71,0.28), 0 0 40px rgba(232,255,71,0.06); }
+    70%  { box-shadow: 0 0 0 10px rgba(232,255,71,0), 0 0 40px rgba(232,255,71,0.06); }
+    100% { box-shadow: 0 0 0 0 rgba(232,255,71,0), 0 0 40px rgba(232,255,71,0.06); }
+  }
+  @keyframes dlBounce {
+    0%   { transform: translateY(0); }
+    40%  { transform: translateY(-3px); }
+    100% { transform: translateY(0); }
+  }
+  .dl-anim { animation: dlBounce 0.35s ease; }
+</style>
+</head>
+<body>
+
+<div class="bg-noise"></div>
+<div class="glow glow-a"></div>
+<div class="glow glow-b"></div>
+<div class="glow glow-c"></div>
+
+<div class="wrap">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-mark">#</div>
+      <div class="logo-text">
+        <div class="logo-name">NumGen</div>
+        <div class="logo-sub">random picker</div>
+      </div>
+    </div>
+    <div class="badge">v2.0</div>
+  </header>
+
+  <!-- Result Hero -->
+  <div class="result-card">
+    <div class="sec-lbl">Nomor Hasil Generate</div>
+    <div class="num-display" id="numDisplay">
+      <span class="num-placeholder" id="numPlaceholder">— belum ada —</span>
+      <span class="num-text" id="numText" style="display:none"></span>
+    </div>
+    <button class="btn-copy-big" id="btnCopyBig" disabled>
+      <span id="copyIcon">⎘</span>
+      <span id="copyLabel">Salin Nomor</span>
+    </button>
+  </div>
+
+  <!-- Stats + Progress -->
+  <div class="stats-section">
+    <div class="stats-grid">
+      <div class="stat-card total">
+        <div class="sv y" id="stTotal">0</div>
+        <div class="sl">Total</div>
+      </div>
+      <div class="stat-card used">
+        <div class="sv b" id="stUsed">0</div>
+        <div class="sl">Diambil</div>
+      </div>
+      <div class="stat-card left">
+        <div class="sv g" id="stLeft">0</div>
+        <div class="sl">Sisa</div>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-pct" id="progressPct">0%</div>
+    </div>
+  </div>
+
+  <!-- ⬇ Download Sisa -->
+  <div class="download-sisa-wrap">
+    <button class="btn-download-sisa" id="btnDownloadSisa" disabled>
+      <span>⬇</span>
+      <span id="dlLabel">Unduh Nomor Sisa</span>
+      <span class="dl-badge hidden" id="dlBadge">0</span>
+    </button>
+  </div>
+
+  <!-- Generate Buttons -->
+  <div class="gen-card">
+    <div class="sec-lbl">Mode Generate</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnPlus" disabled>＋ dengan +</button>
+      <button class="btn btn-secondary" id="btnNoPlus" disabled>tanpa +</button>
+      <button class="btn btn-ghost" id="btnReset" disabled title="Reset semua">↺</button>
+    </div>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-card">
+    <div class="sec-lbl">Upload File</div>
+    <div class="upload-zone" id="upZone">
+      <input type="file" id="fileInput" accept=".txt,.csv">
+      <div class="upload-ico">📂</div>
+      <div class="upload-t">Drag &amp; drop atau klik</div>
+      <div class="upload-s">.txt / .csv · satu nomor per baris</div>
+    </div>
+    <div class="file-pill" id="filePill">
+      <div class="fp-icon">📄</div>
+      <div class="fp-info">
+        <div class="fp-name" id="fpName">—</div>
+        <div class="fp-meta" id="fpMeta">—</div>
+      </div>
+      <button class="fp-del" id="fpDel" title="Hapus file">✕</button>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history-card">
+    <div class="history-head">
+      <div class="sec-lbl" style="margin-bottom:0">Riwayat Generate</div>
+      <div class="history-actions">
+        <button class="btn-link-dl" id="btnDownloadHist" disabled>⬇ Unduh</button>
+        <button class="btn-link" id="btnClearHist">Bersihkan</button>
+      </div>
+    </div>
+    <div class="history-list" id="histList">
+      <div class="empty-h">Belum ada nomor yang digenerate.</div>
+    </div>
+  </div>
+
+  <!-- Telegram -->
+  <div class="tg-card">
+    <div class="tg-inner">
+      <div class="tg-logo">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.93 6.84l-1.68 7.92c-.12.56-.46.7-.94.44l-2.6-1.92-1.25 1.21c-.14.14-.26.26-.53.26l.19-2.66 4.85-4.38c.21-.19-.05-.29-.32-.1L7.44 14.22l-2.57-.8c-.56-.18-.57-.56.12-.83l10.03-3.87c.46-.17.87.11.71.12z" fill="#2AABEE"/>
+        </svg>
+      </div>
+      <div class="tg-info">
+        <div class="tg-label">Contact Developer</div>
+        <div class="tg-name">@OhMyV3nus</div>
+      </div>
+      <a href="https://t.me/OhMyV3nus" target="_blank" rel="noopener noreferrer" class="tg-btn">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.93 6.84l-1.68 7.92c-.12.56-.46.7-.94.44l-2.6-1.92-1.25 1.21c-.14.14-.26.26-.53.26l.19-2.66 4.85-4.38c.21-.19-.05-.29-.32-.1L7.44 14.22l-2.57-.8c-.56-.18-.57-.56.12-.83l10.03-3.87c.46-.17.87.11.71.12z"/>
+        </svg>
+        Chat
+      </a>
+    </div>
+  </div>
+
+</div><!-- /wrap -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let pool = [], used = new Set(), history = [];
+  let currentNum = null;
+  let origFileName = 'nomor';
+
+  const $ = id => document.getElementById(id);
+
+  /* ── Toast ── */
+  let toastTimer;
+  function toast(msg, type = 'i', dur = 2300) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), dur);
+  }
+
+  /* ── Clipboard ── */
+  function copyText(text) {
+    return new Promise((resolve, reject) => {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(resolve).catch(() => {
+          fallbackCopy(text) ? resolve() : reject();
+        });
+      } else {
+        fallbackCopy(text) ? resolve() : reject();
+      }
+    });
+  }
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  /* ── Download helper ── */
+  function downloadTxt(content, filename) {
+    try {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 300);
+    } catch (e) {
+      toast('Gagal mengunduh file.', 'e');
+    }
+  }
+
+  /* ── Download SISA ── */
+  $('btnDownloadSisa').addEventListener('click', () => {
+    const sisa = pool.filter((_, i) => !used.has(i));
+    if (!sisa.length) { toast('Tidak ada nomor sisa!', 'e'); return; }
+    const content = sisa.join('\n');
+    const name = origFileName.replace(/\.(txt|csv)$/i, '');
+    downloadTxt(content, `sisa_${name}.txt`);
+    // animate icon
+    const btn = $('btnDownloadSisa');
+    btn.classList.remove('dl-anim');
+    void btn.offsetWidth;
+    btn.classList.add('dl-anim');
+    toast(`✓ ${sisa.length} nomor sisa diunduh.`, 's');
+  });
+
+  /* ── Download HISTORY ── */
+  $('btnDownloadHist').addEventListener('click', () => {
+    if (!history.length) { toast('Riwayat kosong!', 'e'); return; }
+    const content = history.join('\n');
+    const name = origFileName.replace(/\.(txt|csv)$/i, '');
+    downloadTxt(content, `generated_${name}.txt`);
+    toast(`✓ ${history.length} nomor riwayat diunduh.`, 's');
+  });
+
+  /* ── Upload ── */
+  const upZone = $('upZone');
+  upZone.addEventListener('dragover', e => { e.preventDefault(); upZone.classList.add('drag'); });
+  upZone.addEventListener('dragleave', () => upZone.classList.remove('drag'));
+  upZone.addEventListener('drop', e => {
+    e.preventDefault();
+    upZone.classList.remove('drag');
+    if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
+  });
+  $('fileInput').addEventListener('change', e => {
+    if (e.target.files[0]) readFile(e.target.files[0]);
+  });
+
+  function readFile(f) {
+    const r = new FileReader();
+    r.onload = e => {
+      const nums = e.target.result
+        .split(/\r?\n/)
+        .map(l => l.trim().replace(/^\+/, ''))
+        .filter(l => /\d/.test(l));
+      if (!nums.length) { toast('Tidak ada nomor valid di file.', 'e'); return; }
+      pool = nums; used = new Set(); history = []; currentNum = null;
+      origFileName = f.name;
+      $('filePill').classList.add('on');
+      $('fpName').textContent = f.name;
+      $('fpMeta').textContent = `${nums.length} nomor · ${(f.size / 1024).toFixed(1)} KB`;
+      setDisplay(null);
+      updateStats(); updateBtns(); renderHistory();
+      toast(`✓ ${nums.length} nomor berhasil dimuat.`, 's');
+    };
+    r.onerror = () => toast('Gagal membaca file.', 'e');
+    r.readAsText(f);
+  }
+
+  $('fpDel').addEventListener('click', () => {
+    pool = []; used = new Set(); history = []; currentNum = null; origFileName = 'nomor';
+    $('filePill').classList.remove('on');
+    $('fileInput').value = '';
+    setDisplay(null); updateStats(); updateBtns(); renderHistory();
+    toast('File dihapus.', 'i');
+  });
+
+  /* ── Generate ── */
+  function pickRandom() {
+    const avail = pool.map((_, i) => i).filter(i => !used.has(i));
+    if (!avail.length) return null;
+    return avail[Math.floor(Math.random() * avail.length)];
+  }
+
+  $('btnPlus').addEventListener('click', () => generate(true));
+  $('btnNoPlus').addEventListener('click', () => generate(false));
+
+  function generate(withPlus) {
+    if (used.size >= pool.length) { toast('Semua nomor sudah habis!', 'e'); return; }
+    const idx = pickRandom();
+    if (idx === null) return;
+    used.add(idx);
+    const raw = pool[idx];
+    const num = withPlus ? '+' + raw : raw;
+    currentNum = num;
+    history.unshift(num);
+    setDisplay(num);
+    updateStats(); updateBtns(); renderHistory();
+  }
+
+  $('btnReset').addEventListener('click', () => {
+    used = new Set(); history = []; currentNum = null;
+    setDisplay(null); updateStats(); updateBtns(); renderHistory();
+    toast('Reset. Semua nomor tersedia lagi.', 'i');
+  });
+
+  /* ── Display ── */
+  function setDisplay(num) {
+    const disp = $('numDisplay');
+    if (num) {
+      $('numPlaceholder').style.display = 'none';
+      $('numText').style.display = '';
+      $('numText').textContent = num;
+      disp.classList.add('has-num');
+      disp.classList.remove('flash');
+      void disp.offsetWidth;
+      disp.classList.add('flash');
+      $('btnCopyBig').disabled = false;
+      resetCopyBtn();
+    } else {
+      $('numPlaceholder').style.display = '';
+      $('numText').style.display = 'none';
+      disp.classList.remove('has-num');
+      $('btnCopyBig').disabled = true;
+    }
+  }
+
+  /* ── Copy button ── */
+  let copyTimer;
+  function resetCopyBtn() {
+    $('copyIcon').textContent = '⎘';
+    $('copyLabel').textContent = 'Salin Nomor';
+    $('btnCopyBig').classList.remove('copied');
+  }
+  $('btnCopyBig').addEventListener('click', () => {
+    if (!currentNum) return;
+    copyText(currentNum)
+      .then(() => {
+        $('copyIcon').textContent = '✓';
+        $('copyLabel').textContent = 'Tersalin!';
+        $('btnCopyBig').classList.add('copied');
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(resetCopyBtn, 2200);
+        toast('Nomor tersalin ke clipboard!', 's');
+      })
+      .catch(() => toast('Gagal menyalin. Coba salin manual.', 'e'));
+  });
+
+  $('btnClearHist').addEventListener('click', () => {
+    history = [];
+    renderHistory();
+    updateBtns();
+    toast('Riwayat dibersihkan.', 'i');
+  });
+
+  /* ── Stats & progress ── */
+  function updateStats() {
+    const total = pool.length, usedN = used.size, left = total - usedN;
+    $('stTotal').textContent = total;
+    $('stUsed').textContent = usedN;
+    $('stLeft').textContent = left;
+    const pct = total > 0 ? Math.round((usedN / total) * 100) : 0;
+    $('progressFill').style.width = pct + '%';
+    $('progressPct').textContent = pct + '%';
+    // download sisa badge
+    const badge = $('dlBadge');
+    if (left > 0) {
+      badge.textContent = left;
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+    $('dlLabel').textContent = left > 0 ? 'Unduh Nomor Sisa' : 'Semua Nomor Sudah Diambil';
+  }
+
+  function updateBtns() {
+    const has = pool.length > 0, left = used.size < pool.length;
+    $('btnPlus').disabled = !(has && left);
+    $('btnNoPlus').disabled = !(has && left);
+    $('btnReset').disabled = !has || (used.size === 0 && !history.length);
+    $('btnDownloadSisa').disabled = !(has && left);
+    $('btnDownloadHist').disabled = history.length === 0;
+  }
+
+  /* ── History ── */
+  function renderHistory() {
+    const el = $('histList');
+    if (!history.length) {
+      el.innerHTML = '<div class="empty-h">Belum ada nomor yang digenerate.</div>';
+      return;
+    }
+    el.innerHTML = history.map((n, i) => {
+      const safe = n.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      const isNew = i === 0 ? '<span class="h-new">baru</span>' : '';
+      return `
+        <div class="h-item">
+          <span class="h-idx">${String(i + 1).padStart(2, '0')}</span>
+          <span class="h-num">${safe}</span>
+          ${isNew}
+          <button class="h-cp" data-num="${safe}" onclick="hCopy(this)">salin</button>
+        </div>`;
+    }).join('');
+  }
+
+  function hCopy(btn) {
+    const num = btn.getAttribute('data-num');
+    copyText(num)
+      .then(() => {
+        btn.textContent = '✓';
+        btn.classList.add('ok');
+        setTimeout(() => { btn.textContent = 'salin'; btn.classList.remove('ok'); }, 1800);
+      })
+      .catch(() => toast('Gagal menyalin.', 'e'));
+  }
+
+  updateStats();
+  updateBtns();
+</script>
+</body>
+</html>
